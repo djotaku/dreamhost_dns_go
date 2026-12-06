@@ -10,7 +10,7 @@ import (
 	"strings"
 
 	"github.com/adrg/xdg"
-	"github.com/djotaku/dreamhostapi/v2"
+	"github.com/djotaku/dreamhostapi/v3"
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 
@@ -29,7 +29,7 @@ func conditionalLog(message string, logActive bool) {
 
 // getHostIpAddress gets the outside IP address of the computer it's on
 func getHostIpAddress(logActive bool) string {
-	ipAddress, _, err := dreamhostapi.WebGet("https://api.ipify.org")
+	ipAddress, _, err := dreamhostapi.WebGet("https://api.ipify.org") // need to do this manually now
 	if err != nil {
 		logMessage := fmt.Sprintf("Error getting IP address, cannot continue. Error: %s", err)
 		fmt.Println(logMessage)
