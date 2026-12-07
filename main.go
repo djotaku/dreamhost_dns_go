@@ -6,18 +6,36 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"strings"
 
 	"github.com/adrg/xdg"
-	"github.com/djotaku/dreamhostapi/v2"
+	"github.com/djotaku/dreamhostapi/v3"
 	"gopkg.in/natefinch/lumberjack.v2"
 )
+
+type domainList struct {
+	Domain string
+	Names  []string
+}
+
+func (r domainList) String() string {
+	var joinedSubdomains string
+	for _, sub := range r.Names {
+		joinedSubdomains = joinedSubdomains + sub + ", "
+	}
+	return fmt.Sprintf("Domain: %s\n With Sub-domains: %s\n\n", r.Domain, joinedSubdomains)
+}
 
 // credentials are the credentials needed to talk to the Dreamhost API
 type credentials struct {
 	ApiKey  string `json:"api_key"`
-	Domains []string
+	Domains []domainList
+}
+
+func (r credentials) String() string {
+	return fmt.Sprintf("With API Key %s you have the following domains and sub-domains being managed: %v", r.ApiKey, r.Domains)
 }
 
 // conditionalLog will print a log to the console if logActive true
@@ -29,13 +47,22 @@ func conditionalLog(message string, logActive bool) {
 
 // getHostIpAddress gets the outside IP address of the computer it's on
 func getHostIpAddress(logActive bool) string {
-	ipAddress, _, err := dreamhostapi.WebGet("https://api.ipify.org")
+	response, err := http.Get("https://api.ipify.org")
 	if err != nil {
 		logMessage := fmt.Sprintf("Error getting IP address, cannot continue. Error: %s", err)
 		fmt.Println(logMessage)
 		conditionalLog(logMessage, logActive)
 		log.Fatal(logMessage)
 	}
+	body, err := io.ReadAll(response.Body)
+	response.Body.Close()
+	if err != nil {
+		logMessage := fmt.Sprintf("Error getting IP address, cannot continue. Error: %s", err)
+		fmt.Println(logMessage)
+		conditionalLog(logMessage, logActive)
+		log.Fatal(logMessage)
+	}
+	ipAddress := string(body)
 	return string(ipAddress)
 }
 
@@ -104,42 +131,64 @@ func main() {
 	fileLogger.Printf("IP address outsite the NAT is %s\n", newIPAddress)
 	fmt.Printf("Domains to update are: %s\n", settings.Domains)
 
-	dnsRecords, err := dreamhostapi.GetDNSRecords(settings.ApiKey)
-	if err != nil {
-		logMessage := fmt.Sprintf("Cannot continue without DNS records. Error: %s", err)
-		fmt.Println(logMessage)
-		conditionalLog(logMessage, *verbose)
-		log.Fatal(logMessage)
-	}
-
-	currentDNSValues := make(map[string]string)
-	for _, record := range dnsRecords.Data {
-		currentDNSValues[record.Record] = record.Value
-	}
-
 	var successMessage strings.Builder
 	successMessage.WriteString("The following domains successfully updated: ")
-	for _, myDomain := range settings.Domains {
-		if currentDNSValues[myDomain] == newIPAddress {
-			logString := fmt.Sprintf("%s is already set to IP address: %s", myDomain, newIPAddress)
-			fileLogger.Println(logString)
-			conditionalLog(logString, *verbose)
-		} else {
-			logString := fmt.Sprintf("%s has an IP of %s. (If no value listed, this is a new domain.) Will attempt to change to %s (or add in the new domain)", myDomain, currentDNSValues[myDomain], newIPAddress)
-			fileLogger.Printf(logString)
-			conditionalLog(logString, *verbose)
-			addResult, deleteResult, err := dreamhostapi.UpdateDNSRecord(myDomain, currentDNSValues[myDomain], newIPAddress, settings.ApiKey, "")
-			updateResults := fmt.Sprintf("%s: addResult: %s, deleteResult: %s", myDomain, addResult.Result, deleteResult.Result)
-			conditionalLog(updateResults, *verbose)
-			fileLogger.Printf(updateResults)
-			if err != nil {
-				logMessage := fmt.Sprintf("An error occurred during DNS update. Add result: %s. Delete result: %s. Error: %s", addResult.Result, deleteResult.Result, err)
-				conditionalLog(logMessage, *verbose)
-				log.Println(logMessage)
-			} else {
-				successMessage.WriteString(fmt.Sprintf("%s, ", myDomain))
+	for _, domain := range settings.Domains {
+		// Get all the current DNS records for this domain
+		dnsRecords, err := dreamhostapi.GetDNSRecords(settings.ApiKey, domain.Domain, nil)
+		if err != nil {
+			logMessage := fmt.Sprintf("Cannot continue without DNS records. Error: %s", err)
+			fmt.Println(logMessage)
+			conditionalLog(logMessage, *verbose)
+			log.Fatal(logMessage)
+		}
+		// Get the current IP addresses assigned to the sub-domains
+		currentDNSValues := make(map[string]string)
+		for _, record := range dnsRecords.Data {
+			currentDNSValues[record.Name] = record.Value
+		}
+		// If already has the IP address, do nothing. Otherwise either add or update the values
+		var NoIp []dreamhostapi.DNSRecordInput
+		for _, mySubdomain := range domain.Names {
+			switch currentDNSValues[mySubdomain] {
+			case newIPAddress:
+				logString := fmt.Sprintf("%s is already set to IP address: %s", mySubdomain, newIPAddress)
+				fileLogger.Println(logString)
+				conditionalLog(logString, *verbose)
+			case "":
+				// no current value - needs to be added
+				newIP := dreamhostapi.Field{Ip: newIPAddress}
+				recordToAdd := dreamhostapi.DNSRecordInput{Name: mySubdomain, Type: "A", Fields: newIP}
+				NoIp = append(NoIp, recordToAdd)
+			default:
+				// IP exists, but needs to be updated
+				currentSubdomainRecord := dreamhostapi.DeletionRecord{Name: mySubdomain, Type: "A", Value: currentDNSValues[mySubdomain]}
+				newIP := dreamhostapi.Field{Ip: newIPAddress}
+				newSubdomainRecord := dreamhostapi.DNSRecordInput{Name: mySubdomain, Type: "A", Fields: newIP}
+				recordToUpdate := dreamhostapi.DNSUpdateRecord{CurrentRecord: currentSubdomainRecord, NewRecord: newSubdomainRecord}
+				updateResult, err := dreamhostapi.UpdateDNSRecord(settings.ApiKey, domain.Domain, recordToUpdate)
+				updateResultString := fmt.Sprintf("%s", updateResult)
+				conditionalLog(updateResultString, *verbose)
+				fileLogger.Printf(updateResultString)
+				if err != nil {
+					logMessage := fmt.Sprintf("An error occurred during DNS update. Error: %s", err)
+					conditionalLog(logMessage, *verbose)
+					log.Println(logMessage)
+				} else {
+					successMessage.WriteString(fmt.Sprintf("%s, ", mySubdomain))
+				}
 			}
 		}
+		// add the new domains in
+		createdResults, err := dreamhostapi.CreateDNSRecord(settings.ApiKey, domain.Domain, NoIp)
+		createdResultsString := fmt.Sprintf("%s", createdResults)
+		conditionalLog(createdResultsString, *verbose)
+		fileLogger.Printf(createdResultsString)
+		if err != nil {
+			logMessage := fmt.Sprintf("An error occurred during DNS update. Error: %s", err)
+			conditionalLog(logMessage, *verbose)
+			log.Println(logMessage)
+		}
+		fmt.Println(successMessage.String())
 	}
-	fmt.Println(successMessage.String())
 }
