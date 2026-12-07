@@ -157,11 +157,17 @@ func main() {
 				conditionalLog(logString, *verbose)
 			case "":
 				// no current value - needs to be added
+				newIPLog := fmt.Sprintf("The following subdomain does not currently exist and needs to be added: %s", mySubdomain)
+				conditionalLog(newIPLog, *verbose)
+				fileLogger.Printf(newIPLog)
 				newIP := dreamhostapi.Field{Ip: newIPAddress}
 				recordToAdd := dreamhostapi.DNSRecordInput{Name: mySubdomain, Type: "A", Fields: newIP}
 				NoIp = append(NoIp, recordToAdd)
 			default:
 				// IP exists, but needs to be updated
+				updateIPLog := fmt.Sprintf("The following subdomain needs to be updated to the new IP: %s", mySubdomain)
+				conditionalLog(updateIPLog, *verbose)
+				fileLogger.Printf(updateIPLog)
 				currentSubdomainRecord := dreamhostapi.DeletionRecord{Name: mySubdomain, Type: "A", Value: currentDNSValues[mySubdomain]}
 				newIP := dreamhostapi.Field{Ip: newIPAddress}
 				newSubdomainRecord := dreamhostapi.DNSRecordInput{Name: mySubdomain, Type: "A", Fields: newIP}
