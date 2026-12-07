@@ -4,14 +4,23 @@ This is a Go program for updating the IP addresses associated with your Dreamhos
 
 Run this script on whatever computer is functioning as the server. (ie the one behind the ever-changing IP address)
 
-You will need a Dreamhost API key. (See step 2 on [this page](https://help.dreamhost.com/hc/en-us/articles/4407354972692-Connecting-to-the-DreamHost-API))
+You will need a Dreamhost API key. (See [this page](https://developers.dreamhost.com/))
 
 Create a settings.json file that looks like this:
 
 ```json
 {
-  "api_key": "myapikey",
-  "domains": ["sub.domain1.com", "sub.domain2.com", "sub2.domain1.com"]
+  "api_key": "your-api-key-here",
+  "domains": [
+    {
+      "domain": "example.com",
+      "names": ["user1", "user2", "admin"]
+    },
+    {
+      "domain": "test.org",
+      "names": ["tester", "dev"]
+    }
+  ]
 }
 ```
 
