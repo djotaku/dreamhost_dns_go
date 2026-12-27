@@ -25,7 +25,7 @@ func (r domainList) String() string {
 	for _, sub := range r.Names {
 		joinedSubdomains = joinedSubdomains + sub + ", "
 	}
-	return fmt.Sprintf("Domain: %s\n With Sub-domains: %s\n\n", r.Domain, joinedSubdomains)
+	return fmt.Sprintf("Domain: %s\n With Sub-domains: %s\n", r.Domain, joinedSubdomains)
 }
 
 // credentials are the credentials needed to talk to the Dreamhost API
@@ -177,7 +177,7 @@ func main() {
 				conditionalLog(updateResultString, *verbose)
 
 				if err != nil {
-					logMessage := fmt.Sprintf("An error occurred during DNS update.\nDomain: %s\nError: %s", domain.Domain, err)
+					logMessage := fmt.Sprintf("An error occurred during DNS update.\nSubdomain: %s\nError: %s", mySubdomain, err)
 					conditionalLog(logMessage, *verbose)
 					log.Println(logMessage)
 				} else {
@@ -186,16 +186,18 @@ func main() {
 				}
 			}
 		}
-		// add the new domains in
-		createdResults, err := dreamhostapi.CreateDNSRecord(settings.ApiKey, domain.Domain, NoIp)
-		createdResultsString := fmt.Sprintf("Create new DNS record result: %s", createdResults)
-		conditionalLog(createdResultsString, *verbose)
-		if err != nil {
-			logMessage := fmt.Sprintf("An error occurred during creation of a new DNS record.\nDomain:%s. \nError: %s", domain.Domain, err)
-			conditionalLog(logMessage, *verbose)
-			log.Println(logMessage)
-		} else {
-			fileLogger.Printf(createdResultsString)
+		// add the new domains in - if there are any subdomains that need to be created
+		if NoIp != nil {
+			createdResults, err := dreamhostapi.CreateDNSRecord(settings.ApiKey, domain.Domain, NoIp)
+			createdResultsString := fmt.Sprintf("Create new DNS record result: %s", createdResults)
+			conditionalLog(createdResultsString, *verbose)
+			if err != nil {
+				logMessage := fmt.Sprintf("An error occurred during creation of a new DNS record.\nSubdomain:%s. \nError: %s", domain.Domain, err)
+				conditionalLog(logMessage, *verbose)
+				log.Println(logMessage)
+			} else {
+				fileLogger.Printf(createdResultsString)
+			}
 		}
 		fmt.Println(successMessage.String())
 	}
