@@ -1,7 +1,4 @@
 # Dreamhost DNS
-
-*Release v6.0 definitely has some bugs in the output both to the commandline and to the logs. I believe the functionality is working ok, however. I hope to have a fix for the output some time in the next couple weeks, but it's also the holiday season, so it may take a bit longer.*
-
 This is a Go program for updating the IP addresses associated with your Dreamhost domain and subdomain names if you do not have a static IP address. (In other words, this makes Dreamhost a Dyanmic DNS provider)
 
 Run this script on whatever computer is functioning as the server. (ie the one behind the ever-changing IP address)
