@@ -177,10 +177,11 @@ func main() {
 				conditionalLog(updateResultString, *verbose)
 				fileLogger.Printf(updateResultString)
 				if err != nil {
-					logMessage := fmt.Sprintf("An error occurred during DNS update. Error: %s", err)
+					logMessage := fmt.Sprintf("An error occurred during DNS update.\nDomain: %s\nError: %s", domain.Domain, err)
 					conditionalLog(logMessage, *verbose)
 					log.Println(logMessage)
 				} else {
+
 					successMessage.WriteString(fmt.Sprintf("%s, ", mySubdomain))
 				}
 			}
