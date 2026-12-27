@@ -173,7 +173,7 @@ func main() {
 				newSubdomainRecord := dreamhostapi.DNSRecordInput{Name: mySubdomain, Type: "A", Fields: newIP}
 				recordToUpdate := dreamhostapi.DNSUpdateRecord{CurrentRecord: currentSubdomainRecord, NewRecord: newSubdomainRecord}
 				updateResult, err := dreamhostapi.UpdateDNSRecord(settings.ApiKey, domain.Domain, recordToUpdate)
-				updateResultString := fmt.Sprintf("%s", updateResult)
+				updateResultString := fmt.Sprintf("Update record results: %s", updateResult)
 				conditionalLog(updateResultString, *verbose)
 
 				if err != nil {
@@ -188,9 +188,8 @@ func main() {
 		}
 		// add the new domains in
 		createdResults, err := dreamhostapi.CreateDNSRecord(settings.ApiKey, domain.Domain, NoIp)
-		createdResultsString := fmt.Sprintf("%s", createdResults)
+		createdResultsString := fmt.Sprintf("Create new DNS record result: %s", createdResults)
 		conditionalLog(createdResultsString, *verbose)
-
 		if err != nil {
 			logMessage := fmt.Sprintf("An error occurred during creation of a new DNS record.\nDomain:%s. \nError: %s", domain.Domain, err)
 			conditionalLog(logMessage, *verbose)
