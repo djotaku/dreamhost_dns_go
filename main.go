@@ -175,13 +175,13 @@ func main() {
 				updateResult, err := dreamhostapi.UpdateDNSRecord(settings.ApiKey, domain.Domain, recordToUpdate)
 				updateResultString := fmt.Sprintf("%s", updateResult)
 				conditionalLog(updateResultString, *verbose)
-				fileLogger.Printf(updateResultString)
+
 				if err != nil {
 					logMessage := fmt.Sprintf("An error occurred during DNS update.\nDomain: %s\nError: %s", domain.Domain, err)
 					conditionalLog(logMessage, *verbose)
 					log.Println(logMessage)
 				} else {
-
+					fileLogger.Printf(updateResultString)
 					successMessage.WriteString(fmt.Sprintf("%s, ", mySubdomain))
 				}
 			}
@@ -190,11 +190,13 @@ func main() {
 		createdResults, err := dreamhostapi.CreateDNSRecord(settings.ApiKey, domain.Domain, NoIp)
 		createdResultsString := fmt.Sprintf("%s", createdResults)
 		conditionalLog(createdResultsString, *verbose)
-		fileLogger.Printf(createdResultsString)
+
 		if err != nil {
 			logMessage := fmt.Sprintf("An error occurred during creation of a new DNS record.\nDomain:%s. \nError: %s", domain.Domain, err)
 			conditionalLog(logMessage, *verbose)
 			log.Println(logMessage)
+		} else {
+			fileLogger.Printf(createdResultsString)
 		}
 		fmt.Println(successMessage.String())
 	}
