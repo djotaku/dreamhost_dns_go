@@ -180,6 +180,7 @@ func main() {
 					logMessage := fmt.Sprintf("An error occurred during DNS update.\nSubdomain: %s\nError: %s", mySubdomain, err)
 					conditionalLog(logMessage, *verbose)
 					log.Println(logMessage)
+					fileLogger.Println(logMessage)
 				} else {
 					fileLogger.Printf(updateResultString)
 					successMessage.WriteString(fmt.Sprintf("%s, ", mySubdomain))
@@ -195,6 +196,7 @@ func main() {
 				logMessage := fmt.Sprintf("An error occurred during creation of a new DNS record.\nSubdomain:%s. \nError: %s", domain.Domain, err)
 				conditionalLog(logMessage, *verbose)
 				log.Println(logMessage)
+				fileLogger.Println(logMessage)
 			} else {
 				fileLogger.Printf(createdResultsString)
 			}
